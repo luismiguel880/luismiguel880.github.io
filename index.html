@@ -1,0 +1,722 @@
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>no llegues tarde </title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <style id="app-style">
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f8f9fa;
+    }
+    
+    .app-container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    
+    .navbar-custom {
+      background-color: #1942b4;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    
+    .nav-link {
+      color: rgba(255, 255, 255, 0.8) !important;
+      font-weight: 500;
+    }
+    
+    .nav-link:hover, .nav-link.active {
+      color: white !important;
+    }
+    
+    .content-area {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+    
+    #map {
+      flex: 1;
+      height: 100%;
+      z-index: 1;
+    }
+    
+    .sidebar {
+      width: 320px;
+      background-color: white;
+      box-shadow: -2px 0 10px rgba(0, 0, 0, 0.1);
+      z-index: 2;
+      overflow-y: auto;
+      transition: transform 0.3s ease;
+    }
+    
+    .filter-section {
+      padding: 15px;
+      border-bottom: 1px solid #eee;
+    }
+    
+    .filter-section h5 {
+      color: #4a8522;
+      font-weight: 600;
+    }
+    
+    .route-list {
+      list-style-type: none;
+      padding: 0;
+    }
+    
+    .route-item {
+      padding: 10px 15px;
+      border-bottom: 1px solid #f0f0f0;
+      cursor: pointer;
+    }
+    
+    .route-item:hover {
+      background-color: #f8f9fa;
+    }
+    
+    .route-number {
+      display: inline-block;
+      width: 30px;
+      height: 30px;
+      line-height: 30px;
+      text-align: center;
+      background-color: #4a8522;
+      color: white;
+      border-radius: 50%;
+      margin-right: 10px;
+    }
+    
+    .bus-stop-list {
+      padding: 15px;
+    }
+    
+    .bus-stop-item {
+      padding: 10px;
+      margin-bottom: 10px;
+      background-color: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    
+    .bus-stop-item:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    }
+    
+    .bus-stop-name {
+      font-weight: 600;
+      color: #333;
+    }
+    
+    .bus-stop-details {
+      font-size: 0.9rem;
+      color: #666;
+    }
+    
+    .badge-route {
+      background-color: #4a8522;
+      color: white;
+      margin-right: 5px;
+    }
+    
+    .modal-content {
+      border-radius: 12px;
+      border: none;
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+    }
+    
+    .modal-header {
+      background-color: #4a8522;
+      color: white;
+      border-top-left-radius: 12px;
+      border-top-right-radius: 12px;
+    }
+    
+    .modal-footer {
+      border-top: none;
+    }
+    
+    .btn-primary {
+      background-color: #4a8522;
+      border-color: #4a8522;
+    }
+    
+    .btn-primary:hover {
+      background-color: #3d6e1c;
+      border-color: #3d6e1c;
+    }
+    
+    .timetable {
+      width: 100%;
+    }
+    
+    .timetable th {
+      background-color: #f8f9fa;
+      font-weight: 600;
+    }
+    
+    .tab-pane {
+      padding: 20px 0;
+    }
+    
+    .loading-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(255, 255, 255, 0.8);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+      visibility: hidden;
+      opacity: 0;
+      transition: visibility 0s, opacity 0.3s linear;
+    }
+    
+    .loading-spinner {
+      width: 50px;
+      height: 50px;
+      border: 5px solid #f3f3f3;
+      border-top: 5px solid #b308b3;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    
+    @media (max-width: 768px) {
+      .content-area {
+        flex-direction: column;
+      }
+      
+      #map {
+        height: 50vh;
+      }
+      
+      .sidebar {
+        width: 100%;
+        box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+      }
+      
+      .sidebar-toggle {
+        display: block;
+      }
+    }
+    
+    .leaflet-popup-content-wrapper {
+      border-radius: 8px;
+    }
+    
+    .leaflet-popup-content {
+      margin: 10px 12px;
+      line-height: 1.5;
+    }
+    
+    .leaflet-popup-tip-container {
+      margin-top: -1px;
+    }
+    
+    .toggle-view-btn {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+    }
+    
+    .pagination {
+      justify-content: center;
+      margin-top: 20px;
+    }
+    
+    .page-link {
+      color: #4a8522;
+    }
+    
+    .page-item.active .page-link {
+      background-color: #4a8522;
+      border-color: #4a8522;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app-container">
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom">
+      <div class="container-fluid">
+        <a class="navbar-brand" href="javascript:void(0)">
+          <i class="fas fa-bus"></i> BusManizales
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="navbarNav">
+          <ul class="navbar-nav">
+            <li class="nav-item">
+              <a class="nav-link active" href="javascript:void(0)">Rutas</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="javascript:void(0)">Horarios</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="javascript:void(0)">Paradas</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="javascript:void(0)">Contacto</a>
+            </li>
+          </ul>
+          <button class="btn btn-sm btn-outline-light ms-auto" id="refresh-btn">
+            <i class="fas fa-sync-alt"></i> Actualizar datos
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="content-area">
+      <!-- Map Area -->
+      <div id="map"></div>
+
+      <!-- Sidebar -->
+      <div class="sidebar">
+        <div class="filter-section">
+          <h5>Filtros</h5>
+          <div class="mb-3">
+            <label for="route-select" class="form-label">Línea de buseta</label>
+            <select class="form-select" id="route-select">
+              <option value="">Todas las líneas</option>
+              <option value="1">Línea 1 - Centro - Chipre</option>
+              <option value="2">Línea 2 - Centro - Universidad</option>
+              <option value="3">Línea 3 - Centro - La Linda</option>
+              <option value="4">Línea 4 - Centro - La Enea</option>
+              <option value="5">Línea 5 - Centro - Villamaría</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label for="stop-select" class="form-label">Parada</label>
+            <select class="form-select" id="stop-select">
+              <option value="">Todas las paradas</option>
+              <option value="1">Terminal de Transportes</option>
+              <option value="2">Parque Caldas</option>
+              <option value="3">Plaza de Bolívar</option>
+              <option value="4">Universidad de Caldas</option>
+              <option value="5">Hospital de Caldas</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label for="neighborhood-select" class="form-label">Barrio</label>
+            <select class="form-select" id="neighborhood-select">
+              <option value="">Todos los barrios</option>
+              <option value="1">Centro</option>
+              <option value="2">Chipre</option>
+              <option value="3">La Enea</option>
+              <option value="4">La Linda</option>
+              <option value="5">Palermo</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Tabs -->
+        <ul class="nav nav-tabs" id="sidebar-tabs" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="routes-tab" data-bs-toggle="tab" data-bs-target="#routes" type="button" role="tab">Rutas</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="stops-tab" data-bs-toggle="tab" data-bs-target="#stops" type="button" role="tab">Paradas</button>
+          </li>
+        </ul>
+
+        <div class="tab-content">
+          <!-- Routes Tab -->
+          <div class="tab-pane fade show active" id="routes" role="tabpanel">
+            <ul class="route-list">
+              <li class="route-item" data-route-id="1">
+                <span class="route-number">1</span>
+                <span class="route-name">Centro - Chipre</span>
+              </li>
+              <li class="route-item" data-route-id="2">
+                <span class="route-number">2</span>
+                <span class="route-name">Centro - Universidad</span>
+              </li>
+              <li class="route-item" data-route-id="3">
+                <span class="route-number">3</span>
+                <span class="route-name">Centro - La Linda</span>
+              </li>
+              <li class="route-item" data-route-id="4">
+                <span class="route-number">4</span>
+                <span class="route-name">Centro - La Enea</span>
+              </li>
+              <li class="route-item" data-route-id="5">
+                <span class="route-number">5</span>
+                <span class="route-name">Centro - Villamaría</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Stops Tab -->
+          <div class="tab-pane fade" id="stops" role="tabpanel">
+            <div class="bus-stop-list">
+              <div class="bus-stop-item" data-stop-id="1">
+                <div class="bus-stop-name">Terminal de Transportes</div>
+                <div class="bus-stop-details">
+                  <span class="badge bg-secondary badge-route">1</span>
+                  <span class="badge bg-secondary badge-route">3</span>
+                  <span class="badge bg-secondary badge-route">5</span>
+                </div>
+              </div>
+              <div class="bus-stop-item" data-stop-id="2">
+                <div class="bus-stop-name">Parque Caldas</div>
+                <div class="bus-stop-details">
+                  <span class="badge bg-secondary badge-route">1</span>
+                  <span class="badge bg-secondary badge-route">2</span>
+                  <span class="badge bg-secondary badge-route">4</span>
+                </div>
+              </div>
+              <div class="bus-stop-item" data-stop-id="3">
+                <div class="bus-stop-name">Plaza de Bolívar</div>
+                <div class="bus-stop-details">
+                  <span class="badge bg-secondary badge-route">2</span>
+                  <span class="badge bg-secondary badge-route">3</span>
+                  <span class="badge bg-secondary badge-route">5</span>
+                </div>
+              </div>
+              <div class="bus-stop-item" data-stop-id="4">
+                <div class="bus-stop-name">Universidad de Caldas</div>
+                <div class="bus-stop-details">
+                  <span class="badge bg-secondary badge-route">2</span>
+                  <span class="badge bg-secondary badge-route">4</span>
+                </div>
+              </div>
+              <div class="bus-stop-item" data-stop-id="5">
+                <div class="bus-stop-name">Hospital de Caldas</div>
+                <div class="bus-stop-details">
+                  <span class="badge bg-secondary badge-route">1</span>
+                  <span class="badge bg-secondary badge-route">5</span>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Pagination -->
+            <nav aria-label="Navegación de paradas">
+              <ul class="pagination">
+                <li class="page-item disabled">
+                  <a class="page-link" href="javascript:void(0)" aria-label="Anterior">
+                    <span aria-hidden="true">&laquo;</span>
+                  </a>
+                </li>
+                <li class="page-item active"><a class="page-link" href="javascript:void(0)">1</a></li>
+                <li class="page-item"><a class="page-link" href="javascript:void(0)">2</a></li>
+                <li class="page-item"><a class="page-link" href="javascript:void(0)">3</a></li>
+                <li class="page-item">
+                  <a class="page-link" href="javascript:void(0)" aria-label="Siguiente">
+                    <span aria-hidden="true">&raquo;</span>
+                  </a>
+                </li>
+              </ul>
+            </nav>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stop Details Modal -->
+  <div class="modal fade" id="stopDetailsModal" tabindex="-1" aria-labelledby="stopDetailsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="stopDetailsModalLabel">Detalles de parada</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <h4 id="modal-stop-name">Nombre de la parada</h4>
+          <p id="modal-stop-address">Dirección de la parada</p>
+          
+          <ul class="nav nav-tabs" id="stopDetailsTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button class="nav-link active" id="schedule-tab" data-bs-toggle="tab" data-bs-target="#schedule" type="button" role="tab">Horarios</button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="routes-info-tab" data-bs-toggle="tab" data-bs-target="#routes-info" type="button" role="tab">Rutas</button>
+            </li>
+          </ul>
+          
+          <div class="tab-content mt-3">
+            <div class="tab-pane fade show active" id="schedule" role="tabpanel">
+              <table class="table table-striped timetable">
+                <thead>
+                  <tr>
+                    <th>Ruta</th>
+                    <th>Días laborables</th>
+                    <th>Sábados</th>
+                    <th>Domingos y festivos</th>
+                  </tr>
+                </thead>
+                <tbody id="schedule-table-body">
+                  <tr>
+                    <td><span class="badge bg-secondary">1</span> Centro - Chipre</td>
+                    <td>5:00 - 22:00<br>(cada 15 min)</td>
+                    <td>6:00 - 21:00<br>(cada 20 min)</td>
+                    <td>7:00 - 20:00<br>(cada 30 min)</td>
+                  </tr>
+                  <tr>
+                    <td><span class="badge bg-secondary">3</span> Centro - La Linda</td>
+                    <td>5:30 - 21:30<br>(cada 15 min)</td>
+                    <td>6:30 - 20:30<br>(cada 20 min)</td>
+                    <td>7:30 - 19:30<br>(cada 30 min)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            
+            <div class="tab-pane fade" id="routes-info" role="tabpanel">
+              <div class="list-group" id="route-list-container">
+                <a href="javascript:void(0)" class="list-group-item list-group-item-action">
+                  <div class="d-flex w-100 justify-content-between">
+                    <h5 class="mb-1"><span class="badge bg-secondary">1</span> Centro - Chipre</h5>
+                  </div>
+                  <p class="mb-1">Recorrido: Terminal → Parque Caldas → Chipre → Hospital de Caldas</p>
+                </a>
+                <a href="javascript:void(0)" class="list-group-item list-group-item-action">
+                  <div class="d-flex w-100 justify-content-between">
+                    <h5 class="mb-1"><span class="badge bg-secondary">3</span> Centro - La Linda</h5>
+                  </div>
+                  <p class="mb-1">Recorrido: Terminal → Plaza de Bolívar → La Linda</p>
+                </a>
+              </div>
+            </div>
+          </div>
+          
+          <hr>
+          
+          <div class="alert alert-info">
+            <h5>¿Quieres recibir alertas sobre esta parada?</h5>
+            <p>Te notificaremos sobre cambios de horarios o rutas en esta parada.</p>
+            
+            <form id="alerts-form" class="mt-3">
+              <div class="mb-3">
+                <label for="notification-method" class="form-label">Método de notificación</label>
+                <select class="form-select" id="notification-method">
+                  <option value="email">Email</option>
+                  <option value="sms">SMS</option>
+                </select>
+              </div>
+              
+              <div class="mb-3" id="email-input-group">
+                <label for="email-input" class="form-label">Correo electrónico</label>
+                <input type="email" class="form-control" id="email-input" placeholder="tu@email.com">
+              </div>
+              
+              <div class="mb-3 d-none" id="phone-input-group">
+                <label for="phone-input" class="form-label">Número de teléfono</label>
+                <input type="tel" class="form-control" id="phone-input" placeholder="3XX XXX XXXX">
+              </div>
+              
+              <button type="submit" class="btn btn-primary">Suscribirme</button>
+            </form>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="loading-spinner"></div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script id="app-script">
+    // Initialize map
+    const map = L.map('map').setView([5.068, -75.517], 13); // Manizales coordinates
+
+    // Add OpenStreetMap tile layer
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+    // Sample bus stops data for the prototype
+    const busStops = [
+      { id: 1, name: "Terminal de Transportes", lat: 5.058, lng: -75.517, routes: [1, 3, 5] },
+      { id: 2, name: "Parque Caldas", lat: 5.068, lng: -75.517, routes: [1, 2, 4] },
+      { id: 3, name: "Plaza de Bolívar", lat: 5.068, lng: -75.510, routes: [2, 3, 5] },
+      { id: 4, name: "Universidad de Caldas", lat: 5.056, lng: -75.491, routes: [2, 4] },
+      { id: 5, name: "Hospital de Caldas", lat: 5.072, lng: -75.523, routes: [1, 5] }
+    ];
+
+    // Sample bus routes for the prototype
+    const busRoutes = [
+      { id: 1, name: "Centro - Chipre", color: "#FF5733" },
+      { id: 2, name: "Centro - Universidad", color: "#33A8FF" },
+      { id: 3, name: "Centro - La Linda", color: "#4CAF50" },
+      { id: 4, name: "Centro - La Enea", color: "#FFC107" },
+      { id: 5, name: "Centro - Villamaría", color: "#9C27B0" }
+    ];
+
+    // Add markers for bus stops
+    const markers = {};
+    busStops.forEach(stop => {
+      const marker = L.marker([stop.lat, stop.lng])
+        .bindPopup(`<b>${stop.name}</b><br>Rutas: ${stop.routes.join(', ')}`)
+        .addTo(map);
+      
+      marker.on('click', () => {
+        showStopDetails(stop.id);
+      });
+      
+      markers[stop.id] = marker;
+    });
+
+    // Handle showing stop details modal
+    function showStopDetails(stopId) {
+      const stop = busStops.find(s => s.id === stopId);
+      if (!stop) return;
+      
+      document.getElementById('modal-stop-name').textContent = stop.name;
+      document.getElementById('modal-stop-address').textContent = `Ubicación: ${stop.lat.toFixed(6)}, ${stop.lng.toFixed(6)}`;
+      
+      // Simulate loading data
+      showLoading();
+      setTimeout(() => {
+        hideLoading();
+        const modal = new bootstrap.Modal(document.getElementById('stopDetailsModal'));
+        modal.show();
+      }, 500);
+    }
+
+    // Handle route item click
+    document.querySelectorAll('.route-item').forEach(item => {
+      item.addEventListener('click', function() {
+        const routeId = parseInt(this.getAttribute('data-route-id'));
+        highlightRoute(routeId);
+      });
+    });
+
+    // Handle bus stop item click
+    document.querySelectorAll('.bus-stop-item').forEach(item => {
+      item.addEventListener('click', function() {
+        const stopId = parseInt(this.getAttribute('data-stop-id'));
+        showStopDetails(stopId);
+      });
+    });
+
+    // Filter handling
+    document.getElementById('route-select').addEventListener('change', filterResults);
+    document.getElementById('stop-select').addEventListener('change', filterResults);
+    document.getElementById('neighborhood-select').addEventListener('change', filterResults);
+
+    function filterResults() {
+      showLoading();
+      setTimeout(() => {
+        hideLoading();
+        // In a real app, this would filter data based on selections
+      }, 500);
+    }
+
+    // Toggle notification method
+    document.getElementById('notification-method').addEventListener('change', function() {
+      const emailGroup = document.getElementById('email-input-group');
+      const phoneGroup = document.getElementById('phone-input-group');
+      
+      if (this.value === 'email') {
+        emailGroup.classList.remove('d-none');
+        phoneGroup.classList.add('d-none');
+      } else {
+        emailGroup.classList.add('d-none');
+        phoneGroup.classList.remove('d-none');
+      }
+    });
+
+    // Handle alerts form submission
+    document.getElementById('alerts-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      
+      showLoading();
+      setTimeout(() => {
+        hideLoading();
+        alert("Esta es una versión prototipo. La funcionalidad de alertas estará disponible próximamente.");
+      }, 1000);
+    });
+
+    // Handle refresh button click
+    document.getElementById('refresh-btn').addEventListener('click', function() {
+      showLoading();
+      setTimeout(() => {
+        hideLoading();
+        alert("Datos actualizados correctamente.");
+      }, 1000);
+    });
+
+    function showLoading() {
+      const loadingOverlay = document.getElementById('loading-overlay');
+      loadingOverlay.style.visibility = 'visible';
+      loadingOverlay.style.opacity = '1';
+    }
+
+    function hideLoading() {
+      const loadingOverlay = document.getElementById('loading-overlay');
+      loadingOverlay.style.opacity = '0';
+      setTimeout(() => {
+        loadingOverlay.style.visibility = 'hidden';
+      }, 300);
+    }
+
+    function highlightRoute(routeId) {
+      const route = busRoutes.find(r => r.id === routeId);
+      if (!route) return;
+      
+      showLoading();
+      
+      // Simulate route highlighting on map
+      setTimeout(() => {
+        // In a real app, this would highlight the actual route on the map
+        
+        // For this prototype, we'll just zoom to the stops on this route
+        const routeStops = busStops.filter(stop => stop.routes.includes(routeId));
+        
+        if (routeStops.length > 0) {
+          const latLngs = routeStops.map(stop => [stop.lat, stop.lng]);
+          const bounds = L.latLngBounds(latLngs);
+          map.fitBounds(bounds, { padding: [50, 50] });
+          
+          // Highlight markers for this route
+          Object.values(markers).forEach(marker => {
+            marker.setOpacity(0.5);
+          });
+          
+          routeStops.forEach(stop => {
+            if (markers[stop.id]) {
+              markers[stop.id].setOpacity(1);
+              markers[stop.id].openPopup();
+            }
+          });
+        }
+        
+        hideLoading();
+      }, 500);
+    }
+
+    // Make the map responsive to container size changes
+    window.addEventListener('resize', () => {
+      map.invalidateSize();
+    });
+  </script>
+</body>
+</html>
